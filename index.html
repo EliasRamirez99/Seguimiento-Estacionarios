@@ -160,6 +160,20 @@ tbody tr:last-child td{border-bottom:none}
 .mfld textarea{resize:vertical;min-height:62px}
 .mfoot{display:flex;gap:10px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--border);position:sticky;bottom:0;background:var(--surface)}
 .lastline{font-size:.78rem;color:var(--muted);margin-right:auto;align-self:center}
+/* Configuración (filtros visibles) */
+.cfggrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.cfggrid{grid-template-columns:1fr}}
+.cfgcol{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface-3)}
+.cfghd{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.cfghd b{font-size:.82rem}
+.cfghd span{font-size:.72rem;color:var(--muted)}
+.cfghd a{color:var(--accent,#0e95cd);text-decoration:none;font-weight:600}
+.cfglist{max-height:46vh;overflow:auto;padding:4px}
+.cfgrow{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;cursor:pointer;font-size:.86rem}
+.cfgrow:hover{background:var(--surface-2)}
+.cfgrow input{width:16px;height:16px;flex:none;accent-color:#0e95cd;cursor:pointer}
+.cfgname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfgcnt{font-size:.72rem;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:1px 8px;flex:none}
 .report pre{white-space:pre-wrap;font-family:var(--mono);font-size:.74rem;background:var(--surface-3);border:1px solid var(--border);border-radius:8px;padding:12px;max-height:46vh;overflow:auto;line-height:1.5}
 /* Panel interactivo de estado operativo (arriba de los filtros) */
 .opsel{margin-top:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
@@ -215,6 +229,7 @@ tbody tr:last-child td{border-bottom:none}
       <b id="lastGlobal">—</b>
     </div>
     <button class="iconbtn" id="sessionBtn" style="width:auto;padding:0 12px;gap:6px;font-size:.8rem;font-weight:600">🔑 <span id="sessionLbl">Iniciar sesión</span></button>
+    <button class="iconbtn" id="cfgBtn" title="Configuración" aria-label="Configuración">⚙</button>
     <button class="iconbtn" id="themeBtn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
   </div>
 </header>
@@ -430,6 +445,7 @@ async function boot(){
   catch(e){ $('#tbody').innerHTML='<tr><td colspan="7"><div class="empty">No se pudo cargar la lista de equipos.<br><span class="sub2">Si abriste el archivo con doble clic, usá el archivo «Parte_Estacionarios_LOCAL.html» o el link de la app.</span></div></td></tr>'; return; }
   const seen={};
   EQUIPOS.forEach((eq,i)=>{ let k=(eq.id||('e'+i)).replace(/[^A-Za-z0-9_-]/g,'_'); if(seen[k]!=null){seen[k]++;k=k+'__'+seen[k];}else seen[k]=0; eq._k=k; eq._i=i; });
+  loadCfg();
   buildFilters();
   render(); renderCharts();
   initTheme(); wireEvents(); initPersistence();
@@ -502,10 +518,16 @@ function uniq(f){ return [...new Set(EQUIPOS.map(f).filter(Boolean))]; }
 function active(){ return EQUIPOS.filter(e=>!cur(e).deleted); }
 function computeObras(){ const s=new Set(EQUIPOS.map(e=>e.ubicacionBase).filter(Boolean)); STATE.forEach(d=>{ if(d&&d.ubicacion) s.add(d.ubicacion); }); OBRAS=[...s].sort(); }
 function fillObra(){ const sel=$('#fObra'); if(!sel) return; const curv=sel.value; sel.innerHTML='<option value="">Todas</option>'+OBRAS.map(v=>'<option'+(v===curv?' selected':'')+'>'+esc(v)+'</option>').join(''); }
+// ---- Configuración: qué Familias / Tareas se muestran en los filtros ----
+var CFG={famHidden:[],tarHidden:[]};
+function loadCfg(){ try{ const r=localStorage.getItem('ops_cfg_v1'); if(r){ const o=JSON.parse(r); CFG.famHidden=Array.isArray(o.famHidden)?o.famHidden:[]; CFG.tarHidden=Array.isArray(o.tarHidden)?o.tarHidden:[]; } }catch(e){} }
+function saveCfg(){ try{ localStorage.setItem('ops_cfg_v1',JSON.stringify(CFG)); }catch(e){} }
+function visFamilias(){ const h=new Set(CFG.famHidden); return uniq(e=>e.familia).sort().filter(v=>!h.has(v)); }
+function visTareas(){ const h=new Set(CFG.tarHidden); return uniq(e=>e.tarea).sort().filter(v=>!h.has(v)); }
 function buildFilters(){
-  const fill=(sel,vals,all)=>{ sel.innerHTML='<option value="">'+all+'</option>'+vals.map(v=>'<option>'+esc(v)+'</option>').join(''); };
-  fill($('#fFamilia'),uniq(e=>e.familia).sort(),'Todas');
-  fill($('#fTarea'),uniq(e=>e.tarea).sort(),'Todas');
+  const fill=(sel,vals,all)=>{ const curv=sel.value; sel.innerHTML='<option value="">'+all+'</option>'+vals.map(v=>'<option'+(v===curv?' selected':'')+'>'+esc(v)+'</option>').join(''); if(curv && vals.indexOf(curv)<0) sel.value=''; };
+  fill($('#fFamilia'),visFamilias(),'Todas');
+  fill($('#fTarea'),visTareas(),'Todas');
   fill($('#fProp'),uniq(e=>e.propietario).sort(),'Todos');
   computeObras(); fillObra();
 }
@@ -819,6 +841,29 @@ async function makePresentPDF(val){
   toast(ok?('Presentación descargada · '+order.length+' hojas'):'No se pudo descargar la presentación');
 }
 
+function openConfig(){
+  const root=$('#modalRoot');
+  const fams=uniq(e=>e.familia).sort(), tars=uniq(e=>e.tarea).sort();
+  const famH=new Set(CFG.famHidden), tarH=new Set(CFG.tarHidden);
+  const cntFam={}, cntTar={}; EQUIPOS.forEach(e=>{ if(e.familia) cntFam[e.familia]=(cntFam[e.familia]||0)+1; if(e.tarea) cntTar[e.tarea]=(cntTar[e.tarea]||0)+1; });
+  const rows=(vals,hid,cnt,cls)=>vals.map(v=>'<label class="cfgrow"><input type="checkbox" class="'+cls+'" value="'+esc(v)+'"'+(hid.has(v)?'':' checked')+'><span class="cfgname">'+esc(v)+'</span><span class="cfgcnt">'+(cnt[v]||0)+'</span></label>').join('');
+  root.innerHTML='<div class="scrim" id="scrim"><div class="modal" style="max-width:760px">'+
+    '<div class="mhead"><div><h3>Configuración</h3><div class="sub2" style="margin-top:3px">Marcá las Familias y Tareas que querés ver en los filtros. Lo que destildes no aparecerá en los desplegables de arriba.</div></div><button class="x" id="mx">✕</button></div>'+
+    '<div class="mbody"><div class="cfggrid">'+
+      '<div class="cfgcol"><div class="cfghd"><b>Familia</b><span><a href="#" class="cfgall" data-c="cfgFam">Todas</a> · <a href="#" class="cfgnone" data-c="cfgFam">Ninguna</a></span></div><div class="cfglist" id="cfgFamList">'+rows(fams,famH,cntFam,'cfgFam')+'</div></div>'+
+      '<div class="cfgcol"><div class="cfghd"><b>Tarea</b><span><a href="#" class="cfgall" data-c="cfgTar">Todas</a> · <a href="#" class="cfgnone" data-c="cfgTar">Ninguna</a></span></div><div class="cfglist" id="cfgTarList">'+rows(tars,tarH,cntTar,'cfgTar')+'</div></div>'+
+    '</div></div>'+
+    '<div class="mfoot"><button class="btn" id="mClose2">Cancelar</button><button class="btn pri" id="mSave">Guardar</button></div></div></div>';
+  const close=()=>root.innerHTML=''; $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')close();}); $('#mx').onclick=close; $('#mClose2').onclick=close;
+  root.querySelectorAll('.cfgall,.cfgnone').forEach(a=>a.onclick=(ev)=>{ ev.preventDefault(); const chk=a.classList.contains('cfgall'); root.querySelectorAll('.'+a.dataset.c).forEach(cb=>cb.checked=chk); });
+  $('#mSave').onclick=()=>{
+    CFG.famHidden=[...root.querySelectorAll('.cfgFam')].filter(cb=>!cb.checked).map(cb=>cb.value);
+    CFG.tarHidden=[...root.querySelectorAll('.cfgTar')].filter(cb=>!cb.checked).map(cb=>cb.value);
+    saveCfg(); buildFilters(); if(typeof updateAll==='function') updateAll(); else render();
+    close(); toast('Configuración guardada');
+  };
+}
+
 function openReport(){
   const wd=new Date().getDay(); const def=(wd>=1&&wd<=5)?'hoy':'all';
   const opts=[['hoy','Hoy — '+cap(DAYNAMES[wd])],['1','Lunes · Zapato Compactador'],['2','Martes · Chulengo'],['3','Miércoles · Motosold./Motocompr.'],['4','Jueves · El resto'],['5','Viernes · Generadores'],['all','Sábado · Todos los equipos']];
@@ -923,6 +968,7 @@ function wireEvents(){
   $('#opselClr').onclick=()=>{ estadoSel.clear(); updateAll(); };
   $('#estchips').addEventListener('click',e=>{ const b=e.target.closest('[data-est]'); if(!b) return; const es=b.getAttribute('data-est'); if(estadoSel.has(es)) estadoSel.delete(es); else estadoSel.add(es); updateAll(); });
   $('#reportBtn').onclick=openReport;
+  $('#cfgBtn').onclick=openConfig;
   $('#goPend').onclick=()=>{ const {hoy}=counts(); $('#fReg').value=hoy>0?'hoy':'vencido'; updateAll(); $('.tablewrap').scrollIntoView({behavior:'smooth'}); };
   $('#sessionBtn').onclick=sessionBtnClick;
   $('#tbody').addEventListener('click',e=>{

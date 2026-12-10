@@ -48,5 +48,8 @@ Formato: fecha · descripción del cambio / carga de datos.
   por Familia · Tarea**, con el **estado operativo en grande** (tarjetas de color con la cantidad
   por estado) arriba y la **distribución por obra** (con cantidades y barras) abajo. Branding OPS.
   Respeta el grupo/día seleccionado (con "Sábado · Todos" cubre toda la flota).
+- **Configuración (⚙ arriba a la derecha)**: permite elegir con casilleros qué **Familias** y
+  **Tareas** aparecen en los desplegables de filtros. Todo tildado por defecto; lo que se destilde
+  se oculta de los filtros. La preferencia se guarda por navegador (no toca datos ni equipos).
 
 <!-- Agregar aquí cada nueva carga de datos o modificación, con su fecha. -->
