@@ -44,5 +44,9 @@ Formato: fecha · descripción del cambio / carga de datos.
 - **Alta de 42 equipos estacionarios de tarea ELEVADOR** (familia EQUIPOS ESTACIONARIOS,
   propietario OPS SRL), tomados de la gestión OPS. Caen en el grupo del Jueves ("el resto").
   Flota: 977 → 1019 equipos. Los datos/registros ya cargados no se tocaron (alta al final del listado).
+- **Informe de Presentación** (botón 🎞 Presentación dentro de "Informe"): PDF con **una hoja
+  por Familia · Tarea**, con el **estado operativo en grande** (tarjetas de color con la cantidad
+  por estado) arriba y la **distribución por obra** (con cantidades y barras) abajo. Branding OPS.
+  Respeta el grupo/día seleccionado (con "Sábado · Todos" cubre toda la flota).
 
 <!-- Agregar aquí cada nueva carga de datos o modificación, con su fecha. -->

@@ -746,6 +746,79 @@ async function makePDF(val){
   toast(ok?'PDF descargado':'No se pudo descargar el PDF');
 }
 
+// Informe de PRESENTACIÓN: una hoja por Familia · Tarea, con el estado operativo grande arriba y las obras abajo
+async function makePresentPDF(val){
+  if(!window.jspdf||!window.jspdf.jsPDF){ toast('No se pudo cargar el generador de PDF'); return; }
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+  const PW=doc.internal.pageSize.getWidth(), PH=doc.internal.pageSize.getHeight(), M=40;
+  const OPS=[14,149,205], INK=[11,95,135], LGT=[155,160,165];
+  const EST_COL={'TRABAJANDO':[31,157,87],'DISPONIBLE':[14,149,205],'EN REPARACION':[201,128,31],'INHABILITADO':[207,63,55],'ACONDICIONAMIENTO':[122,92,192],'DOC. FALTANTE':[134,151,163]};
+  const colFor=e=>EST_COL[String(e||'').toUpperCase()]||[120,120,120];
+  const base=groupForDay(val);
+  if(!base.length){ toast('No hay equipos en ese grupo'); return; }
+  // Agrupar por Familia · Tarea
+  const groups={}, order=[];
+  base.forEach(eq=>{ const key=(eq.familia||'(sin familia)')+'||'+(eq.tarea||'(sin tarea)'); if(!groups[key]){groups[key]=[]; order.push(key);} groups[key].push(eq); });
+  order.sort((a,b)=>a.localeCompare(b,'es'));
+  const now=new Date();
+  const fecha=pad(now.getDate())+'/'+pad(now.getMonth()+1)+'/'+now.getFullYear(), hora=pad(now.getHours())+':'+pad(now.getMinutes());
+  const docRef='PR-'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+pad(now.getHours())+pad(now.getMinutes());
+  const logo=logoPng();
+  const trunc=(s,w,fs)=>{ doc.setFontSize(fs); let t=String(s); if(doc.getTextWidth(t)<=w) return t; while(t.length>2 && doc.getTextWidth(t+'…')>w) t=t.slice(0,-1); return t+'…'; };
+  order.forEach((key,pi)=>{
+    if(pi>0) doc.addPage();
+    const list=groups[key]; const parts=key.split('||'), fam=parts[0], tar=parts[1];
+    const estMap={}, obraMap={};
+    list.forEach(eq=>{ const c=cur(eq); const e=(c.estado||'Sin estado'); estMap[e]=(estMap[e]||0)+1; const o=(c.ubicacion||'Sin obra'); obraMap[o]=(obraMap[o]||0)+1; });
+    const estArr=Object.keys(estMap).sort((a,b)=>estMap[b]-estMap[a]);
+    const obraArr=Object.keys(obraMap).sort((a,b)=>obraMap[b]-obraMap[a]);
+    // Barra superior + encabezado
+    doc.setFillColor(OPS[0],OPS[1],OPS[2]); doc.rect(0,0,PW,6,'F');
+    let tx=M; if(logo){ try{ doc.addImage(logo,'PNG',M,20,80,30); tx=M+94; }catch(e){} }
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(OPS[0],OPS[1],OPS[2]); doc.text(String(fam).toUpperCase(),tx,32);
+    doc.setFontSize(22); doc.setTextColor(INK[0],INK[1],INK[2]); doc.text(trunc(String(tar).toUpperCase(),PW-tx-150,22),tx,54);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(LGT[0],LGT[1],LGT[2]);
+    doc.text('OPS — Oilfield Production Services',PW-M,24,{align:'right'});
+    doc.text('Generado: '+fecha+' '+hora+' hs',PW-M,35,{align:'right'});
+    doc.text(docRef+' · '+(pi+1)+'/'+order.length,PW-M,46,{align:'right'});
+    doc.setDrawColor(OPS[0],OPS[1],OPS[2]); doc.setLineWidth(1.2); doc.line(M,66,PW-M,66);
+    // Total grande
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(90,90,90); doc.text('TOTAL DE EQUIPOS',M,86);
+    doc.setFontSize(34); doc.setTextColor(INK[0],INK[1],INK[2]); doc.text(String(list.length),M,118);
+    // Estado operativo (tarjetas grandes)
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(40,40,40); doc.text('Estado operativo',M,150);
+    const gap=14, perRow=4, cw=(PW-2*M-gap*(perRow-1))/perRow, chh=80, y0=162;
+    estArr.forEach((e,i)=>{ const col=i%perRow, rw=Math.floor(i/perRow); const x=M+col*(cw+gap), y=y0+rw*(chh+gap); const c=colFor(e);
+      doc.setFillColor(c[0],c[1],c[2]); doc.roundedRect(x,y,cw,chh,8,8,'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(32); doc.setTextColor(255,255,255); doc.text(String(estMap[e]),x+cw/2,y+44,{align:'center'});
+      doc.setFontSize(8.5); const lbl=doc.splitTextToSize(String(e).toUpperCase(),cw-12); doc.text(lbl.slice(0,2),x+cw/2,y+60,{align:'center'});
+    });
+    const estRows=Math.max(1,Math.ceil(estArr.length/perRow));
+    let oy=y0+estRows*(chh+gap)+16;
+    // Distribución por obra
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(40,40,40); doc.text('Distribución por obra',M,oy); oy+=14;
+    const maxC=Math.max.apply(null,obraArr.map(o=>obraMap[o])), n=obraArr.length;
+    const cols=n<=14?2:(n<=33?3:4), colGap=16, colW=(PW-2*M-colGap*(cols-1))/cols, rows=Math.ceil(n/cols);
+    const availH=(PH-44)-oy, rowH=Math.max(12,Math.min(20,availH/rows)), trackH=rowH-5;
+    obraArr.forEach((o,i)=>{ const col=i%cols, rw=Math.floor(i/cols); const x=M+col*(colW+colGap), y=oy+rw*rowH;
+      doc.setFillColor(237,243,247); doc.roundedRect(x,y,colW,trackH,3,3,'F');
+      const fw=Math.max(4,(obraMap[o]/maxC)*colW); doc.setFillColor(198,226,242); doc.roundedRect(x,y,fw,trackH,3,3,'F');
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.6); doc.setTextColor(35,55,68); doc.text(trunc(o,colW-30,7.6),x+6,y+trackH*0.7);
+      doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(INK[0],INK[1],INK[2]); doc.text(String(obraMap[o]),x+colW-6,y+trackH*0.7,{align:'right'});
+    });
+    // Pie
+    doc.setDrawColor(228,234,239); doc.setLineWidth(0.5); doc.line(M,PH-30,PW-M,PH-30);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(LGT[0],LGT[1],LGT[2]);
+    doc.text('OPS · Oilfield Production Services — Informe de presentación', M, PH-18);
+    doc.text(docRef, PW/2, PH-18, {align:'center'});
+    doc.text('Página '+(pi+1)+' de '+order.length, PW-M, PH-18, {align:'right'});
+  });
+  const blob=doc.output('blob');
+  const fname='Presentacion_Estacionarios_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'.pdf';
+  const ok=await saveFile(fname,blob,'application/pdf');
+  toast(ok?('Presentación descargada · '+order.length+' hojas'):'No se pudo descargar la presentación');
+}
+
 function openReport(){
   const wd=new Date().getDay(); const def=(wd>=1&&wd<=5)?'hoy':'all';
   const opts=[['hoy','Hoy — '+cap(DAYNAMES[wd])],['1','Lunes · Zapato Compactador'],['2','Martes · Chulengo'],['3','Miércoles · Motosold./Motocompr.'],['4','Jueves · El resto'],['5','Viernes · Generadores'],['all','Sábado · Todos los equipos']];
@@ -753,11 +826,12 @@ function openReport(){
   root.innerHTML='<div class="scrim" id="scrim"><div class="modal"><div class="mhead"><div><h3>Generar informe</h3><div class="sub2" style="margin-top:3px">Descargá el parte en PDF o Excel de los equipos que corresponden al día</div></div><button class="x" id="mx">✕</button></div>'+
     '<div class="mbody"><div class="mfld"><label>Día / grupo a informar</label><select id="rptDia">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===def?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+
     '<div id="rptSum" style="font-size:.85rem;color:var(--muted);background:var(--surface-3);border:1px solid var(--border);border-radius:9px;padding:12px"></div></div>'+
-    '<div class="mfoot"><button class="btn" id="mClose2">Cerrar</button><button class="btn" id="mXls">⬇ Descargar Excel</button><button class="btn pri" id="mPdf">⬇ Descargar PDF</button></div></div></div>';
+    '<div class="mfoot"><button class="btn" id="mClose2">Cerrar</button><button class="btn" id="mPres">🎞 Presentación</button><button class="btn" id="mXls">⬇ Descargar Excel</button><button class="btn pri" id="mPdf">⬇ Descargar PDF</button></div></div></div>';
   const close=()=>root.innerHTML=''; $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')close();}); $('#mx').onclick=close; $('#mClose2').onclick=close;
-  function refresh(){ const val=$('#rptDia').value, g=groupForDay(val); let aldia=0,hoy2=0,venc=0,prog=0; g.forEach(eq=>{const k=regStatus(eq,cur(eq)).key; if(k==='aldia')aldia++;else if(k==='hoy')hoy2++;else if(k==='vencido')venc++;else prog++;}); $('#rptSum').innerHTML='<b style="color:var(--fg)">'+esc(dayTitleFor(val))+'</b><br>'+g.length+' equipos · <span style="color:var(--ok)">'+aldia+' al día</span> · <span style="color:var(--warn)">'+hoy2+' hoy</span> · <span style="color:var(--crit)">'+venc+' vencidos</span> · '+prog+' programados.<br><span style="font-size:.78rem">El informe (PDF o Excel) incluye código, tarea, estado, ubicación, última actualización, registro y observaciones de cada equipo. El Excel suma una 2ª hoja de estadísticas.</span>'; }
+  function refresh(){ const val=$('#rptDia').value, g=groupForDay(val); let aldia=0,hoy2=0,venc=0,prog=0; g.forEach(eq=>{const k=regStatus(eq,cur(eq)).key; if(k==='aldia')aldia++;else if(k==='hoy')hoy2++;else if(k==='vencido')venc++;else prog++;}); $('#rptSum').innerHTML='<b style="color:var(--fg)">'+esc(dayTitleFor(val))+'</b><br>'+g.length+' equipos · <span style="color:var(--ok)">'+aldia+' al día</span> · <span style="color:var(--warn)">'+hoy2+' hoy</span> · <span style="color:var(--crit)">'+venc+' vencidos</span> · '+prog+' programados.<br><span style="font-size:.78rem">El informe (PDF o Excel) incluye código, tarea, estado, ubicación, última actualización, registro y observaciones de cada equipo. El Excel suma una 2ª hoja de estadísticas. La <b>Presentación</b> arma una hoja por Familia · Tarea con el estado operativo en grande y las obras.</span>'; }
   $('#rptDia').onchange=refresh; refresh();
   $('#mPdf').onclick=()=>makePDF($('#rptDia').value);
+  $('#mPres').onclick=async()=>{ const btn=$('#mPres'), txt=btn.textContent; btn.disabled=true; btn.textContent='Generando…'; try{ await makePresentPDF($('#rptDia').value); }catch(e){ toast('No se pudo generar la presentación'); } finally{ btn.disabled=false; btn.textContent=txt; } };
   $('#mXls').onclick=async()=>{ if(typeof ExcelJS==='undefined'){ toast('No se pudo cargar el generador de Excel'); return; } const val=$('#rptDia').value, g=groupForDay(val); if(!g.length){ toast('No hay equipos en ese grupo'); return; } const btn=$('#mXls'), txt=btn.textContent; btn.disabled=true; btn.textContent='Generando…'; try{ const blob=await buildExcelBlob(g,'Informe — '+dayTitleFor(val)); const now=new Date(); const fname='Parte_'+dayTitleFor(val).replace(/[^A-Za-z0-9]+/g,'_')+'_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'.xlsx'; const ok=await saveFile(fname,blob); toast(ok?('Excel descargado · '+g.length+' equipos'):'No se pudo descargar el Excel'); }catch(e){ toast('No se pudo generar el Excel'); } finally { btn.disabled=false; btn.textContent=txt; } };
 }
 
