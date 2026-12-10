@@ -39,5 +39,10 @@ Formato: fecha · descripción del cambio / carga de datos.
   con colores, encabezados con autofiltro y 2ª hoja de estadísticas. El CSV del informe se mantiene.
 - Campo **Obra / Ubicación** en la edición es un combo: se elige de la lista o se escribe
   una nueva (ej. "Base 11"); al guardarse queda disponible para todos.
+- **Orden de filtros** actualizado: Buscar equipo · Obra · Familia · Tarea · Propietario ·
+  Día de carga · Estado de registro.
+- **Alta de 42 equipos estacionarios de tarea ELEVADOR** (familia EQUIPOS ESTACIONARIOS,
+  propietario OPS SRL), tomados de la gestión OPS. Caen en el grupo del Jueves ("el resto").
+  Flota: 977 → 1019 equipos. Los datos/registros ya cargados no se tocaron (alta al final del listado).
 
 <!-- Agregar aquí cada nueva carga de datos o modificación, con su fecha. -->
