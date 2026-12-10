@@ -240,7 +240,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="sectitle" style="flex:1"><h2>Listado de equipos</h2><span class="count" id="countLbl"></span></div>
     <button class="btn" id="clearF">Limpiar filtros</button>
     <button class="btn" id="excelBtn">📊 Excel</button>
-    <button class="btn pri" id="reportBtn">📄 Informe PDF</button>
+    <button class="btn pri" id="reportBtn">📄 Informe</button>
   </div>
 
   <div class="filters">
@@ -750,22 +750,19 @@ function openReport(){
   const wd=new Date().getDay(); const def=(wd>=1&&wd<=5)?'hoy':'all';
   const opts=[['hoy','Hoy — '+cap(DAYNAMES[wd])],['1','Lunes · Zapato Compactador'],['2','Martes · Chulengo'],['3','Miércoles · Motosold./Motocompr.'],['4','Jueves · El resto'],['5','Viernes · Generadores'],['all','Sábado · Todos los equipos']];
   const root=$('#modalRoot');
-  root.innerHTML='<div class="scrim" id="scrim"><div class="modal"><div class="mhead"><div><h3>Generar informe</h3><div class="sub2" style="margin-top:3px">Parte en PDF de los equipos que corresponden al día</div></div><button class="x" id="mx">✕</button></div>'+
+  root.innerHTML='<div class="scrim" id="scrim"><div class="modal"><div class="mhead"><div><h3>Generar informe</h3><div class="sub2" style="margin-top:3px">Descargá el parte en PDF o Excel de los equipos que corresponden al día</div></div><button class="x" id="mx">✕</button></div>'+
     '<div class="mbody"><div class="mfld"><label>Día / grupo a informar</label><select id="rptDia">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===def?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+
     '<div id="rptSum" style="font-size:.85rem;color:var(--muted);background:var(--surface-3);border:1px solid var(--border);border-radius:9px;padding:12px"></div></div>'+
-    '<div class="mfoot"><button class="btn" id="mClose2">Cerrar</button><button class="btn ghost" id="mCsv">⬇ CSV</button><button class="btn pri" id="mPdf">⬇ Descargar PDF</button></div></div></div>';
+    '<div class="mfoot"><button class="btn" id="mClose2">Cerrar</button><button class="btn" id="mXls">⬇ Descargar Excel</button><button class="btn pri" id="mPdf">⬇ Descargar PDF</button></div></div></div>';
   const close=()=>root.innerHTML=''; $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')close();}); $('#mx').onclick=close; $('#mClose2').onclick=close;
-  function refresh(){ const val=$('#rptDia').value, g=groupForDay(val); let aldia=0,hoy2=0,venc=0,prog=0; g.forEach(eq=>{const k=regStatus(eq,cur(eq)).key; if(k==='aldia')aldia++;else if(k==='hoy')hoy2++;else if(k==='vencido')venc++;else prog++;}); $('#rptSum').innerHTML='<b style="color:var(--fg)">'+esc(dayTitleFor(val))+'</b><br>'+g.length+' equipos · <span style="color:var(--ok)">'+aldia+' al día</span> · <span style="color:var(--warn)">'+hoy2+' hoy</span> · <span style="color:var(--crit)">'+venc+' vencidos</span> · '+prog+' programados.<br><span style="font-size:.78rem">El PDF incluye código, tarea, estado, ubicación, última actualización, registro y observaciones de cada equipo.</span>'; }
+  function refresh(){ const val=$('#rptDia').value, g=groupForDay(val); let aldia=0,hoy2=0,venc=0,prog=0; g.forEach(eq=>{const k=regStatus(eq,cur(eq)).key; if(k==='aldia')aldia++;else if(k==='hoy')hoy2++;else if(k==='vencido')venc++;else prog++;}); $('#rptSum').innerHTML='<b style="color:var(--fg)">'+esc(dayTitleFor(val))+'</b><br>'+g.length+' equipos · <span style="color:var(--ok)">'+aldia+' al día</span> · <span style="color:var(--warn)">'+hoy2+' hoy</span> · <span style="color:var(--crit)">'+venc+' vencidos</span> · '+prog+' programados.<br><span style="font-size:.78rem">El informe (PDF o Excel) incluye código, tarea, estado, ubicación, última actualización, registro y observaciones de cada equipo. El Excel suma una 2ª hoja de estadísticas.</span>'; }
   $('#rptDia').onchange=refresh; refresh();
   $('#mPdf').onclick=()=>makePDF($('#rptDia').value);
-  $('#mCsv').onclick=async()=>{ const g=groupForDay($('#rptDia').value); const rows=g.map(eq=>{const c=cur(eq),rs=regStatus(eq,c);return {codigo:eq.codigo,familia:eq.familia,tarea:eq.tarea,marcaModelo:eq.marcaModelo,propietario:eq.propietario,estado:c.estado,ubicacion:c.ubicacion,dia:cap(DAYNAMES[rs.W]),ultima:c.lastUpdate?fmtDate(c.lastUpdate):'',registro:rs.label+(rs.sub?' ('+rs.sub+')':''),obs:c.obs};}); const csv=toCSV(rows); const now=new Date(); const fname='Parte_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'.csv'; const ok=await saveFile(fname,csv,'text/csv;charset=utf-8'); toast(ok?'CSV descargado':'No se pudo descargar'); };
+  $('#mXls').onclick=async()=>{ if(typeof ExcelJS==='undefined'){ toast('No se pudo cargar el generador de Excel'); return; } const val=$('#rptDia').value, g=groupForDay(val); if(!g.length){ toast('No hay equipos en ese grupo'); return; } const btn=$('#mXls'), txt=btn.textContent; btn.disabled=true; btn.textContent='Generando…'; try{ const blob=await buildExcelBlob(g,'Informe — '+dayTitleFor(val)); const now=new Date(); const fname='Parte_'+dayTitleFor(val).replace(/[^A-Za-z0-9]+/g,'_')+'_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'.xlsx'; const ok=await saveFile(fname,blob); toast(ok?('Excel descargado · '+g.length+' equipos'):'No se pudo descargar el Excel'); }catch(e){ toast('No se pudo generar el Excel'); } finally { btn.disabled=false; btn.textContent=txt; } };
 }
 
 function filterSummary(){ const f=getFilters(); const p=[]; if(f.q)p.push('Búsqueda: "'+f.q+'"'); if(f.dia)p.push('Día: '+(DAY_LABEL[parseInt(f.dia,10)]||f.dia)); if(f.fam)p.push('Familia: '+f.fam); if(f.tar)p.push('Tarea: '+f.tar); if(f.prop)p.push('Propietario: '+f.prop); if(f.obra)p.push('Obra: '+f.obra); if(f.reg)p.push('Registro: '+f.reg); if(estadoSel.size)p.push('Estado: '+[...estadoSel].join(', ')); return p.length?('Filtros aplicados — '+p.join('  ·  ')):'Sin filtros (todos los equipos activos)'; }
-async function exportExcel(){
-  if(typeof ExcelJS==='undefined'){ toast('No se pudo cargar el generador de Excel'); return; }
-  const L=filtered();
-  if(!L.length){ toast('No hay equipos en el filtro actual'); return; }
+async function buildExcelBlob(L, summary){
   const wb=new ExcelJS.Workbook(); wb.creator='OPS — Seguimiento Estacionarios'; wb.created=new Date();
   const OPS='FF0E95CD', INK='FF0B5F87', ZEBRA='FFF4F9FC';
   const estFill={'TRABAJANDO':'FF1F9D57','DISPONIBLE':'FF0E95CD','EN REPARACION':'FFC9801F','INHABILITADO':'FFCF3F37','ACONDICIONAMIENTO':'FF7A5CC0','DOC. FALTANTE':'FF8697A3'};
@@ -774,7 +771,7 @@ async function exportExcel(){
   // ---- Hoja 1: Seguimiento ----
   const ws=wb.addWorksheet('Seguimiento',{views:[{state:'frozen',ySplit:3}]});
   ws.mergeCells('A1:K1'); const t=ws.getCell('A1'); t.value='PARTE DE EQUIPOS ESTACIONARIOS · OPS'; t.font={bold:true,size:14,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle',indent:1}; t.fill={type:'pattern',pattern:'solid',fgColor:{argb:INK}}; ws.getRow(1).height=26;
-  ws.mergeCells('A2:K2'); const sub=ws.getCell('A2'); sub.value=filterSummary()+'   ·   '+L.length+' equipos   ·   Generado '+fmtDT(new Date().toISOString()); sub.font={size:9,italic:true,color:{argb:'FF55636B'}}; sub.alignment={vertical:'middle',indent:1}; ws.getRow(2).height=16;
+  ws.mergeCells('A2:K2'); const sub=ws.getCell('A2'); sub.value=summary+'   ·   '+L.length+' equipos   ·   Generado '+fmtDT(new Date().toISOString()); sub.font={size:9,italic:true,color:{argb:'FF55636B'}}; sub.alignment={vertical:'middle',indent:1}; ws.getRow(2).height=16;
   const head=['Código','Familia','Tarea','Marca y Modelo','Propietario','Estado operativo','Ubicación actual','Día de carga','Última actualización','Estado de registro','Observaciones'];
   const hr=ws.getRow(3); head.forEach((h,i)=>{ const c=hr.getCell(i+1); c.value=h; c.font={bold:true,color:{argb:'FFFFFFFF'},size:10}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:OPS}}; c.alignment={vertical:'middle',wrapText:true}; c.border=bord; }); hr.height=24;
   L.forEach((eq,idx)=>{ const c=cur(eq), rs=regStatus(eq,c);
@@ -795,13 +792,19 @@ async function exportExcel(){
     [...map.entries()].sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{ const r=st.getRow(row); r.getCell(1).value=k; r.getCell(2).value=v; r.getCell(1).border=bordL; r.getCell(2).border=bordL; r.getCell(2).alignment={horizontal:'center'}; if(colorEst){ const ef=estFill[(k||'').toUpperCase()]; if(ef) r.getCell(1).font={bold:true,color:{argb:ef}}; } row++; });
     const tr=st.getRow(row); tr.getCell(1).value='Total'; tr.getCell(1).font={bold:true}; tr.getCell(2).value=[...map.values()].reduce((a,b)=>a+b,0); tr.getCell(2).font={bold:true}; tr.getCell(2).alignment={horizontal:'center'}; row+=2;
   };
-  st.mergeCells('A'+row+':B'+row); const sc=st.getCell('A'+row); sc.value=filterSummary(); sc.font={size:9,italic:true,color:{argb:'FF55636B'}}; sc.alignment={wrapText:true,vertical:'middle'}; st.getRow(row).height=28; row+=2;
+  st.mergeCells('A'+row+':B'+row); const sc=st.getCell('A'+row); sc.value=summary; sc.font={size:9,italic:true,color:{argb:'FF55636B'}}; sc.alignment={wrapText:true,vertical:'middle'}; st.getRow(row).height=28; row+=2;
   block('Equipos por estado operativo', by(e=>cur(e).estado), true);
   block('Equipos por estado de registro', by(e=>regStatus(e,cur(e)).label), false);
   block('Equipos por tarea', by(e=>e.tarea), false);
   block('Equipos por propietario', by(e=>e.propietario), false);
   block('Equipos por obra / ubicación', by(e=>cur(e).ubicacion), false);
-  const buf=await wb.xlsx.writeBuffer(); const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const buf=await wb.xlsx.writeBuffer(); return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function exportExcel(){
+  if(typeof ExcelJS==='undefined'){ toast('No se pudo cargar el generador de Excel'); return; }
+  const L=filtered();
+  if(!L.length){ toast('No hay equipos en el filtro actual'); return; }
+  const blob=await buildExcelBlob(L, filterSummary());
   const now=new Date(); const fname='Seguimiento_Estacionarios_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'.xlsx';
   const ok=await saveFile(fname,blob); toast(ok?('Excel descargado · '+L.length+' equipos'):'No se pudo descargar el Excel');
 }
