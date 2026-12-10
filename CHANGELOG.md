@@ -23,4 +23,21 @@ Formato: fecha · descripción del cambio / carga de datos.
 - Inicio del cronograma movido al **jueves 26/11/2026** (se empieza a cargar ese día).
   Hasta esa fecha todo figura como "Programado".
 
+## 2026-12-10
+
+- **Panel interactivo de estado operativo** arriba de los filtros: un botón por estado
+  con la cantidad de equipos; al tocarlo filtra la lista (se pueden marcar varios a la vez)
+  y refleja el resto de los filtros activos (p. ej. obra 353 + Disponible).
+- **Gráficos de estadísticas interactivos**: ahora reflejan los filtros seleccionados
+  (no toda la flota).
+- **Historial de movimientos por equipo**: cada registro/cambio queda guardado con fecha,
+  usuario, estado, obra y observación. Se ve en la ventana "Actualizar". No se pierde lo anterior.
+- **Eliminar equipos del listado** (repetidos o de más): opción discreta en "Actualizar";
+  queda el registro de la eliminación (quién, cuándo, motivo) y se puede restaurar
+  (filtro "Eliminados"). Los eliminados no cuentan en KPIs ni informes.
+- **Exportación a Excel** (botón 📊 Excel): descarga la lista **según los filtros aplicados**,
+  con colores, encabezados con autofiltro y 2ª hoja de estadísticas. El CSV del informe se mantiene.
+- Campo **Obra / Ubicación** en la edición es un combo: se elige de la lista o se escribe
+  una nueva (ej. "Base 11"); al guardarse queda disponible para todos.
+
 <!-- Agregar aquí cada nueva carga de datos o modificación, con su fecha. -->
