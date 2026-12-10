@@ -638,7 +638,7 @@ function openEditor(eq){
     '<div class="mbody">'+
       '<div class="meta"><span>Marca/Modelo: <b>'+esc(eq.marcaModelo||'—')+'</b></span><span>Propietario: <b>'+esc(eq.propietario||'—')+'</b></span><span>Día de carga: <b>'+cap(DAYNAMES[W])+'</b></span></div>'+
       '<div class="mfld"><label>Estado operativo</label><select id="eEstado">'+ESTADOS.map(e=>'<option'+(e===c.estado?' selected':'')+'>'+esc(e)+'</option>').join('')+'</select></div>'+
-      '<div class="mfld"><label>Obra / Ubicación</label><input id="eUbic" list="obrasDL" value="'+esc(c.ubicacion||'')+'" placeholder="Elegí de la lista o escribí una nueva (ej. Base 11)" autocomplete="off"><datalist id="obrasDL">'+OBRAS.map(o=>'<option value="'+esc(o)+'"></option>').join('')+'</datalist></div>'+
+      '<div class="mfld"><label>Obra / Ubicación</label><select id="eUbic"><option value="">(sin asignar)</option>'+((c.ubicacion&&OBRAS.indexOf(c.ubicacion)<0)?'<option selected>'+esc(c.ubicacion)+'</option>':'')+OBRAS.map(o=>'<option'+(o===c.ubicacion?' selected':'')+'>'+esc(o)+'</option>').join('')+'<option value="__add__">➕ Agregar otra obra…</option></select></div>'+
       '<div class="mfld"><label>Observación de este movimiento</label><textarea id="eObs" placeholder="Qué cambió / novedad (opcional). Queda guardado en el historial."></textarea></div>'+
       '<div class="mfld" style="margin-bottom:8px"><label>Historial de movimientos</label><div class="hist">'+histHtml+'</div></div>'+
       '<button class="linkdel" id="eDel">🗑 Eliminar este equipo del listado</button>'+
@@ -650,7 +650,9 @@ function openEditor(eq){
   $('#scrim').addEventListener('click',e=>{ if(e.target.id==='scrim') close(); });
   $('#mx').onclick=close; $('#mCancel').onclick=close;
   document.addEventListener('keydown',function onk(e){ if(e.key==='Escape'){close();document.removeEventListener('keydown',onk);} });
-  $('#mSave').onclick=async()=>{ const r=await saveRecord(eq,{estado:$('#eEstado').value,ubicacion:$('#eUbic').value.trim(),obs:$('#eObs').value.trim()}); close(); toast(saveMsg(r,eq.codigo)); };
+  const uSel=$('#eUbic'); let _prevU=uSel.value;
+  uSel.onchange=()=>{ if(uSel.value==='__add__'){ const nv=((prompt('Nombre de la nueva obra / ubicación (ej. Base 11):','')||'').trim()); if(nv){ let opt=[...uSel.options].find(o=>o.value===nv); if(!opt){ opt=new Option(nv,nv); uSel.add(opt, uSel.options[uSel.options.length-1]); } uSel.value=nv; _prevU=nv; } else { uSel.value=_prevU; } } else { _prevU=uSel.value; } };
+  $('#mSave').onclick=async()=>{ let ub=uSel.value; if(ub==='__add__') ub=_prevU; const r=await saveRecord(eq,{estado:$('#eEstado').value,ubicacion:ub.trim(),obs:$('#eObs').value.trim()}); close(); toast(saveMsg(r,eq.codigo)); };
   $('#eDel').onclick=()=>{ const reason=prompt('Eliminar "'+(eq.codigo||'equipo')+'" del listado (equipo repetido o de más).\nQueda el registro de la eliminación.\n\nMotivo (opcional):',''); if(reason!==null) softDelete(eq,reason).then(r=>{ close(); toast(r==='synced'?('Eliminado · '+(eq.codigo||'')):saveMsg(r,eq.codigo)); }); };
 }
 
