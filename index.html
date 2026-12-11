@@ -514,14 +514,16 @@ async function markNoChange(eq){
   toast(r==='synced'?('Sin cambios · '+(eq.codigo||'equipo')+' al día'):saveMsg(r,eq.codigo));
 }
 
-function uniq(f){ return [...new Set(EQUIPOS.map(f).filter(Boolean))]; }
-function active(){ return EQUIPOS.filter(e=>!cur(e).deleted); }
-function computeObras(){ const s=new Set(EQUIPOS.map(e=>e.ubicacionBase).filter(Boolean)); STATE.forEach(d=>{ if(d&&d.ubicacion) s.add(d.ubicacion); }); OBRAS=[...s].sort(); }
+function uniq(f){ return [...new Set(EQUIPOS.filter(e=>!cfgHides(e)).map(f).filter(Boolean))]; }
+function active(){ return EQUIPOS.filter(e=>!cfgHides(e)&&!cur(e).deleted); }
+function computeObras(){ const s=new Set(); EQUIPOS.forEach(e=>{ if(cfgHides(e)) return; if(e.ubicacionBase) s.add(e.ubicacionBase); const u=cur(e).ubicacion; if(u) s.add(u); }); OBRAS=[...s].sort(); }
 function fillObra(){ const sel=$('#fObra'); if(!sel) return; const curv=sel.value; sel.innerHTML='<option value="">Todas</option>'+OBRAS.map(v=>'<option'+(v===curv?' selected':'')+'>'+esc(v)+'</option>').join(''); }
 // ---- Configuración: qué Familias / Tareas se muestran en los filtros ----
-var CFG={famHidden:[],tarHidden:[]};
-function loadCfg(){ try{ const r=localStorage.getItem('ops_cfg_v1'); if(r){ const o=JSON.parse(r); CFG.famHidden=Array.isArray(o.famHidden)?o.famHidden:[]; CFG.tarHidden=Array.isArray(o.tarHidden)?o.tarHidden:[]; } }catch(e){} }
-function saveCfg(){ try{ localStorage.setItem('ops_cfg_v1',JSON.stringify(CFG)); }catch(e){} }
+var CFG={famHidden:[],tarHidden:[]}, _famH=new Set(), _tarH=new Set();
+function syncCfgSets(){ _famH=new Set(CFG.famHidden); _tarH=new Set(CFG.tarHidden); }
+function cfgHides(eq){ return _famH.has(eq.familia)||_tarH.has(eq.tarea); }   // true = oculto por Configuración
+function loadCfg(){ try{ const r=localStorage.getItem('ops_cfg_v1'); if(r){ const o=JSON.parse(r); CFG.famHidden=Array.isArray(o.famHidden)?o.famHidden:[]; CFG.tarHidden=Array.isArray(o.tarHidden)?o.tarHidden:[]; } }catch(e){} syncCfgSets(); }
+function saveCfg(){ try{ localStorage.setItem('ops_cfg_v1',JSON.stringify(CFG)); }catch(e){} syncCfgSets(); }
 function visFamilias(){ const h=new Set(CFG.famHidden); return uniq(e=>e.familia).sort().filter(v=>!h.has(v)); }
 function visTareas(){ const h=new Set(CFG.tarHidden); return uniq(e=>e.tarea).sort().filter(v=>!h.has(v)); }
 function buildFilters(){
@@ -534,6 +536,7 @@ function buildFilters(){
 function getFilters(){ return {q:$('#fBuscar').value.trim().toLowerCase(),dia:$('#fDia').value,fam:$('#fFamilia').value,tar:$('#fTarea').value,prop:$('#fProp').value,reg:$('#fReg').value,obra:$('#fObra').value}; }
 function passFilters(eq,f,incEstado){
   const c=cur(eq);
+  if(cfgHides(eq)) return false;   // oculto por Configuración (Familia/Tarea desactivada): no aparece en nada
   if(f.reg==='eliminado'){ if(!c.deleted) return false; } else { if(c.deleted) return false; }   // ocultar eliminados salvo que se pidan
   if(f.dia && String(tareaDay(eq.tarea))!==f.dia) return false;
   if(f.fam&&eq.familia!==f.fam) return false;

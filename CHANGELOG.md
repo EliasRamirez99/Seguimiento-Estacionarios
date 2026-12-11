@@ -49,7 +49,9 @@ Formato: fecha · descripción del cambio / carga de datos.
   por estado) arriba y la **distribución por obra** (con cantidades y barras) abajo. Branding OPS.
   Respeta el grupo/día seleccionado (con "Sábado · Todos" cubre toda la flota).
 - **Configuración (⚙ arriba a la derecha)**: permite elegir con casilleros qué **Familias** y
-  **Tareas** aparecen en los desplegables de filtros. Todo tildado por defecto; lo que se destilde
-  se oculta de los filtros. La preferencia se guarda por navegador (no toca datos ni equipos).
+  **Tareas** se muestran. Todo tildado por defecto. Lo que se destilde **se oculta en todo el
+  programa**: listado, filtros, KPIs, estado operativo, cronograma, estadísticas e informes
+  (PDF, Presentación y Excel). La preferencia se guarda por navegador y no borra datos ni equipos
+  (al volver a tildar, reaparecen).
 
 <!-- Agregar aquí cada nueva carga de datos o modificación, con su fecha. -->
