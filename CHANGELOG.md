@@ -53,5 +53,9 @@ Formato: fecha · descripción del cambio / carga de datos.
   programa**: listado, filtros, KPIs, estado operativo, cronograma, estadísticas e informes
   (PDF, Presentación y Excel). La preferencia se guarda por navegador y no borra datos ni equipos
   (al volver a tildar, reaparecen).
+- **Fix Configuración**: lo que se oculta **sigue apareciendo en el panel de Configuración**
+  (destildado) para poder volver a mostrarlo — antes desaparecía y no se podía recuperar.
+  Se agregó un aviso "Vista parcial activa" con botón **Ver todas** en la pantalla principal,
+  un botón **↺ Ver todas** dentro del panel, y un resguardo que impide ocultar absolutamente todo.
 
 <!-- Agregar aquí cada nueva carga de datos o modificación, con su fecha. -->
