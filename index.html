@@ -161,9 +161,6 @@ tbody tr:last-child td{border-bottom:none}
 .mfoot{display:flex;gap:10px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--border);position:sticky;bottom:0;background:var(--surface)}
 .lastline{font-size:.78rem;color:var(--muted);margin-right:auto;align-self:center}
 /* Configuración (filtros visibles) */
-.cfgbanner{display:flex;align-items:center;gap:12px;background:var(--surface-2);border:1px solid var(--border);border-left:4px solid #0e95cd;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:.86rem;color:var(--fg)}
-.cfgbanner span{flex:1}
-.cfgbanner .btn{flex:none}
 .cfggrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:640px){.cfggrid{grid-template-columns:1fr}}
 .cfgcol{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface-3)}
@@ -239,7 +236,6 @@ tbody tr:last-child td{border-bottom:none}
 
 <div class="page">
   <div id="syncBar" hidden></div>
-  <div class="cfgbanner" id="cfgBanner" hidden><span id="cfgBannerMsg"></span><button class="btn" id="cfgShowAll">Ver todas</button></div>
   <div class="alert warn" id="alertBox" hidden>
     <span class="ico" id="alertIco">⚠️</span>
     <div class="msg" id="alertMsg"></div>
@@ -557,18 +553,10 @@ function filtered(){ const f=getFilters(); return EQUIPOS.filter(e=>matches(e,f)
 
 function counts(){ let aldia=0,hoy=0,venc=0,prog=0; active().forEach(eq=>{ const k=regStatus(eq,cur(eq)).key; if(k==='aldia')aldia++;else if(k==='hoy')hoy++;else if(k==='vencido')venc++;else prog++; }); return {aldia,hoy,venc,prog}; }
 
-function renderCfgBanner(){
-  const b=$('#cfgBanner'); if(!b) return;
-  const nf=(CFG.famHidden||[]).length, nt=(CFG.tarHidden||[]).length;
-  if(!nf&&!nt){ b.hidden=true; return; }
-  const parts=[]; if(nf) parts.push(nf+(nf===1?' familia':' familias')); if(nt) parts.push(nt+(nt===1?' tarea':' tareas'));
-  $('#cfgBannerMsg').innerHTML='👁️ <b>Vista parcial activa (Configuración)</b> — hay '+parts.join(' y ')+' ocultas; esos equipos no se muestran en el listado ni en los informes.';
-  b.hidden=false;
-}
 function render(){
   computeObras(); fillObra();
   const list=filtered();
-  renderSched(); renderKPIs(); renderAlert(); renderTable(list); renderEstadoTop(); renderCfgBanner();
+  renderSched(); renderKPIs(); renderAlert(); renderTable(list); renderEstadoTop();
   $('#countLbl').textContent=list.length+' de '+active().length+' equipos';
   $('#statScope').textContent=list.length+' equipos (filtrados)';
   let oa=null; EQUIPOS.forEach(e=>{ if(e.opsUpdatedAt&&(!oa||e.opsUpdatedAt>oa)) oa=e.opsUpdatedAt; });
@@ -990,7 +978,6 @@ function wireEvents(){
   $('#estchips').addEventListener('click',e=>{ const b=e.target.closest('[data-est]'); if(!b) return; const es=b.getAttribute('data-est'); if(estadoSel.has(es)) estadoSel.delete(es); else estadoSel.add(es); updateAll(); });
   $('#reportBtn').onclick=openReport;
   $('#cfgBtn').onclick=openConfig;
-  $('#cfgShowAll').onclick=()=>{ CFG.famHidden=[]; CFG.tarHidden=[]; saveCfg(); buildFilters(); updateAll(); toast('Mostrando todas las familias y tareas'); };
   $('#goPend').onclick=()=>{ const {hoy}=counts(); $('#fReg').value=hoy>0?'hoy':'vencido'; updateAll(); $('.tablewrap').scrollIntoView({behavior:'smooth'}); };
   $('#sessionBtn').onclick=sessionBtnClick;
   $('#tbody').addEventListener('click',e=>{
